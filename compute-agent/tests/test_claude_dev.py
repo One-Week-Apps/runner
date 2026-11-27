@@ -56,7 +56,9 @@ async def test_run_dev_stage_succeeds_on_valid_json_no_error():
     assert "--permission-mode" not in args  # acceptEdits would let rm, mv… through without asking
     assert args[args.index("--setting-sources") + 1] == "project,local"  # not the developer's personal hooks/permissions
     allowed = args[args.index("--allowedTools") + 1:]
-    assert {"Read", "Edit", "Write", "Glob", "Grep"} <= set(allowed)
+    # File tools stay inside the clone: a bare "Read" lets Claude Code read (and copy into the repo) any file on the Mac.
+    assert {"Read(./**)", "Edit(./**)", "Write(./**)", "Glob(./**)", "Grep(./**)"} <= set(allowed)
+    assert not {"Read", "Edit", "Write", "Glob", "Grep"} & set(allowed)
     assert "Bash(git diff:*)" in allowed
     assert not any(tool in ("Bash", "Bash(*)", "WebFetch", "WebSearch") for tool in allowed)
 

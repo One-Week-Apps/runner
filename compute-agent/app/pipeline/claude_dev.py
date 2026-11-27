@@ -38,8 +38,9 @@ class DevOutcome(NamedTuple):
 
 # What the developer's Claude Code may do in the managed clone: read and edit code, plus a few
 # read-only commands. Building, testing and committing are done by the pipeline itself.
+# File tools are limited to the clone (the working directory): Claude Code cannot read or write elsewhere on the Mac.
 ALLOWED_TOOLS = [
-    "Read", "Edit", "Write", "Glob", "Grep",
+    "Read(./**)", "Edit(./**)", "Write(./**)", "Glob(./**)", "Grep(./**)",
     "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)",
     "Bash(ls:*)", "Bash(xcodebuild -list:*)", "Bash(plutil -lint:*)",
 ]
