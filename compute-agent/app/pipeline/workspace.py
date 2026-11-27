@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app.pipeline.command_runner import CommandRunner
+from app.pipeline.command_runner import CommandResult, CommandRunner
 from app.pipeline.preflight import PreflightError
 
 
@@ -36,11 +36,22 @@ async def prepare_workspace(
     await _git(runner, ["clean", "-fd"], cwd=cwd, timeout=timeout, what="git clean")
 
     local = await runner.run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], cwd=cwd, timeout=timeout)
+    if local.exit_code == 0 and not await _shares_history(runner, cwd=cwd, branch=branch, base_branch=base_branch, timeout=timeout):
+        # The base history was rewritten since this branch started: resuming it would bring the old code back.
+        # Kept aside for reference, and the task starts again from the current base.
+        await _git(runner, ["branch", "-M", branch, f"{branch}-old-history"], cwd=cwd, timeout=timeout, what="git branch")
+        local = CommandResult(1, "", "")
     if local.exit_code == 0:
         await _git(runner, ["checkout", branch], cwd=cwd, timeout=timeout, what="git checkout")
     else:
         await _git(runner, ["checkout", "-b", branch, f"origin/{base_branch}"], cwd=cwd, timeout=timeout, what="git checkout")
     return cwd
+
+
+async def _shares_history(runner: CommandRunner, *, cwd: str, branch: str, base_branch: str, timeout: float) -> bool:
+    """`git merge-base` exits with 1 when the two have no commit in common."""
+    result = await runner.run(["git", "merge-base", branch, f"origin/{base_branch}"], cwd=cwd, timeout=timeout)
+    return result.exit_code != 1
 
 
 async def _unmerged(runner: CommandRunner, *, repo_path: str, timeout: float) -> "list[str]":

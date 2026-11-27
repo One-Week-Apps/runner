@@ -59,6 +59,22 @@ async def test_next_attempt_reuses_the_clone_and_the_existing_branch(tmp_path):
     assert cmds[-1] == ["git", "checkout", "aitasker/issue-7"]
 
 
+async def test_a_branch_from_a_rewritten_history_is_set_aside_and_restarts_from_the_base(tmp_path):
+    clone = tmp_path / "One-Week-Apps" / "EscapeFromBlindness"
+    (clone / ".git").mkdir(parents=True)
+    # The branch exists, but shares no commit with the base: the base history was rewritten since.
+    runner = ScriptedRunner({("git", "merge-base"): CommandResult(1, "", "")})
+
+    await prepare_workspace(
+        runner, repos_dir=tmp_path, slug="One-Week-Apps/EscapeFromBlindness", clone_url="https://x/y.git",
+        branch="aitasker/issue-7", base_branch="master", timeout=10,
+    )
+
+    cmds = runner.commands()
+    assert ["git", "branch", "-M", "aitasker/issue-7", "aitasker/issue-7-old-history"] in cmds
+    assert cmds[-1] == ["git", "checkout", "-b", "aitasker/issue-7", "origin/master"]
+
+
 async def test_clone_failure_stops_the_job(tmp_path):
     runner = ScriptedRunner({("git", "clone"): CommandResult(128, "", "Repository not found")})
 

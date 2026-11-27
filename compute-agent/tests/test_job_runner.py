@@ -51,6 +51,7 @@ class FakeCommandRunner:
             ("git", "diff"): CommandResult(0, "", ""),
             ("git", "worktree"): CommandResult(0, "", ""),
             ("git", "merge"): CommandResult(0, "", ""),
+            ("git", "merge-base"): CommandResult(0, "abc123\n", ""),
             ("git", "branch"): CommandResult(0, "", ""),
             ("git", "ls-files"): CommandResult(0, "", ""),
             ("git", "log"): CommandResult(0, "", ""),
