@@ -3,6 +3,7 @@ import logging
 from typing import NamedTuple, Optional
 
 from app.pipeline.command_runner import CommandRunner
+from app.pipeline.task_tools import TaskTools
 
 logger = logging.getLogger(__name__)
 
@@ -55,14 +56,25 @@ FRAME = (
 )
 
 
-def build_prompt(*, description: str, instruction: str, last_feedback: Optional[str]) -> str:
+def frame_with_tools(tools: "list[str]") -> str:
+    """With Studio's task tools, Claude Code runs single tests through them, and only through them."""
+    names = ", ".join(t.split("__")[-1] for t in tools)
+    return FRAME.replace(
+        "le Runner compile, lance les tests et commite après toi : ne lance ni build, ni tests, ni simulateur.",
+        "le Runner compile, lance toute la suite et commite après toi : ne lance ni build ni simulateur toi-même ; "
+        f"pour lancer un test, utilise seulement les outils de la tâche ({names}).",
+    )
+
+
+def build_prompt(*, description: str, instruction: str, last_feedback: Optional[str], tools: "Optional[list[str]]" = None) -> str:
+    frame = frame_with_tools(tools) if tools else FRAME
     if instruction == "iteration_feedback" and last_feedback:
         return (
             f"Voici la feature à développer : {description}\n\n"
             f"La tentative précédente a été rejetée avec le retour suivant : {last_feedback}\n"
             "Corrige le code en conséquence."
-        ) + FRAME
-    return f"Développe la feature suivante : {description}" + FRAME
+        ) + frame
+    return f"Développe la feature suivante : {description}" + frame
 
 
 def _denied(parsed: dict) -> "list[str]":
@@ -87,17 +99,20 @@ async def run_dev_stage(
     last_feedback: Optional[str],
     timeout: float,
     resume_session: Optional[str] = None,
+    tools: Optional[TaskTools] = None,
 ) -> DevOutcome:
     """Runs Claude Code headless on the task. A fix may resume the previous attempt's session so Claude Code
     keeps what it just read instead of rereading the repository; if that session is gone, a new one starts."""
     prompt = build_prompt(
-        description=description, instruction=instruction, last_feedback=last_feedback
+        description=description, instruction=instruction, last_feedback=last_feedback,
+        tools=tools.allowed_tools if tools else None,
     )
 
     def command(resume: Optional[str]) -> list:
         # The developer's personal settings (hooks, permission rules) are ignored: only the allowlist applies.
         return ["claude", "-p", prompt, "--output-format", "json", "--setting-sources", "project,local",
-                *(["--resume", resume] if resume else []), "--allowedTools", *ALLOWED_TOOLS]
+                *(["--resume", resume] if resume else []), *(tools.cli_args if tools else []),
+                "--allowedTools", *ALLOWED_TOOLS, *(tools.allowed_tools if tools else [])]
 
     result_args = command(resume_session)
     result = await runner.run(result_args, cwd=repo_path, timeout=timeout)

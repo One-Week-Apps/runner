@@ -19,6 +19,8 @@ export interface BriefRequest {
   /** Number of the attempt about to run (1 for the first). */
   attempt: number;
   feedback: string | null;
+  /** The Runner can plug the task's tools in (local MCP server, test-first lock); older Runners leave it out. */
+  taskTools?: boolean;
 }
 
 /**
@@ -58,6 +60,19 @@ export interface Brief {
   footprint?: Footprint;
   /** The task is too ambiguous to run: asked to the developer before any attempt. */
   question?: string;
+  /** Tools Studio provides for this task only; passed to the compute agent as they are. */
+  toolkit?: TaskToolkit;
+}
+
+/**
+ * Tools for one task, provided by Studio: files written outside the repository, a local MCP server whose tools
+ * are allowed to Claude Code, and an optional hook on file writes. The compute agent fills the placeholders
+ * ({folder}, {state}, {repo}, {scheme}, {simulator}, {workspace}, {project}) and deletes everything afterwards.
+ */
+export interface TaskToolkit {
+  files: Record<string, string>;
+  server: { name: string; command: string[]; tools: string[] };
+  hook?: { matcher: string; command: string[] };
 }
 
 /** Task size, from a label or a color (s) to a new screen (l). */

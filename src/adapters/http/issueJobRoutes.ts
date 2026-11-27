@@ -62,7 +62,10 @@ export function registerIssueJobRoutes(app: Express, sink: IssueJobSink): void {
       res.status(404).json({ error: "unknown_job" });
       return;
     }
-    res.status(200).json({ description: brief.instructions, uiTests: brief.plan.uiTests, devices: brief.plan.devices });
+    res.status(200).json({
+      description: brief.instructions, uiTests: brief.plan.uiTests, devices: brief.plan.devices,
+      ...(brief.toolkit ? { toolkit: brief.toolkit } : {}),
+    });
   });
 
   app.post("/api/issue-jobs/:jobId/callback", async (req, res) => {

@@ -485,7 +485,7 @@ describe("IssueLoop + brain: the know-how stays on the server, only applied inst
 
     await loop.tick();
 
-    expect(brain.briefs[0]).toMatchObject({ title: "Agrandir le bouton Jouer", body: "Il est trop petit sur iPhone 17e.", attempt: 1, feedback: null });
+    expect(brain.briefs[0]).toMatchObject({ title: "Agrandir le bouton Jouer", body: "Il est trop petit sur iPhone 17e.", attempt: 1, feedback: null, taskTools: true });
     // The Mac starts right away with the raw task, then reads the instructions once written.
     expect(compute.jobs[0].feature.description).toBe("Agrandir le bouton Jouer\n\nIl est trop petit sur iPhone 17e.");
     expect(compute.jobs[0].instructionsUrl).toBe(`http://localhost:3939/api/issue-jobs/${compute.jobs[0].jobId}/instructions`);

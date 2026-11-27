@@ -336,6 +336,7 @@ export class IssueLoop {
     try {
       return await this.deps.brain.brief({
         task: task.key, app: appOf(task), title: task.title, body: task.body, attempt: task.shownAttempt + 1, feedback: task.lastFeedback,
+        taskTools: true,
       });
     } catch (error) {
       this.failed(task, "Instructions", error);

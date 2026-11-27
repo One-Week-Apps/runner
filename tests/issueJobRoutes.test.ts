@@ -106,4 +106,11 @@ describe("GET /api/issue-jobs/:jobId/instructions", () => {
     expect(ready.body).toEqual({ description: "1. Do it.", uiTests: "all", devices: "main" });
     expect((await request(app).get("/api/issue-jobs/unknown/instructions")).status).toBe(404);
   });
+
+  it("passes the task's tools from Studio to the compute agent as they are", async () => {
+    const toolkit = { files: { "a.py": "x" }, server: { name: "s", command: ["python3", "{folder}/a.py"], tools: ["t"] } };
+    const { app } = setup({ instructionsFor: () => ({ instructions: "1.", plan: { uiTests: "task", devices: "main" }, toolkit }) as never });
+
+    expect((await request(app).get("/api/issue-jobs/job-1/instructions")).body.toolkit).toEqual(toolkit);
+  });
 });

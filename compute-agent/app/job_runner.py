@@ -23,6 +23,7 @@ from app.pipeline.preflight import (
 )
 from app.pipeline.red_check import green_without_the_change, new_tests
 from app.pipeline.screenshots import export_screenshots, read_failures, read_ran_suites
+from app.pipeline.task_tools import install_task_tools, remove_task_tools
 from app.pipeline.test_selection import task_ui_tests, ui_tests_to_skip
 from app.pipeline.workspace import catch_up_with_base, commit_attempt, human_commits, prepare_workspace, push_branch, related_branches, task_diff
 from app.pipeline.xcode_stages import (
@@ -174,8 +175,10 @@ async def run_job(
         target = await detect_target(runner, repo_path=repo_path, timeout=timeout_seconds, list_dir=list_dir)
         await report("checkout", "passed")
 
+        toolkit = None
         if job.instructions_url:
             brief = await fetch_instructions(job.instructions_url, timeout=min(timeout_seconds, 300))
+            toolkit = brief.get("toolkit") if brief else None
             if brief:
                 feature = feature.model_copy(update={
                     "description": brief.get("description") or feature.description,
@@ -195,6 +198,8 @@ async def run_job(
                 f"{', '.join(conflicts)} (marqueurs <<<<<<< / >>>>>>>), en gardant le travail des deux côtés.\n\n"
                 f"{feature.description}")})
         dev_done = True
+        tools = install_task_tools(toolkit, repo_path=repo_path, scheme=target.scheme, container=target.container,
+                                   simulator_id=simulator_ids[0])
         await report("dev", "started")
         watcher = asyncio.get_running_loop().create_task(watch_dev(runner, repo_path, report, dev_watch_seconds)) if job.progress_url else None
         try:
@@ -206,10 +211,12 @@ async def run_job(
                 last_feedback=feature.last_feedback,
                 timeout=timeout_seconds,
                 resume_session=feature.resume_session,
+                tools=tools,
             )
         finally:
             if watcher:
                 watcher.cancel()
+            remove_task_tools(tools)
 
         await report("dev", "passed")
         if managed:
