@@ -70,7 +70,12 @@ class FakeTracker implements IssueTracker {
   merges: { key: string; branch: string; base: string; commit?: string }[] = [];
   /** What the next merges give, in order; afterwards they succeed. */
   mergeOutcomes: MergeOutcome[] = [];
+  /** The next merge throws this error, once (GitHub refusing, branch gone…). */
+  mergeError: Error | null = null;
   async merge(task: TrackerTask, branch: string, base: string, commit?: string): Promise<MergeOutcome> {
+    const error = this.mergeError;
+    this.mergeError = null;
+    if (error) throw error;
     this.merges.push({ key: task.key, branch, base, ...(commit ? { commit } : {}) });
     return this.mergeOutcomes.shift() ?? { status: "merged", url: `https://pr/${task.number}` };
   }
@@ -356,6 +361,29 @@ describe("IssueLoop: an issue becomes a Runner task", () => {
     expect(tracker.commentsFor(7).at(-1)).toContain("fusionné dans chore/xcode27");
     expect(tracker.commentsFor(7).at(-1)).toContain("https://pr/7");
     expect(compute.jobs).toHaveLength(1);
+  });
+
+  it("OK whose merge fails: the developer is told, the OK is read once and the queue goes on", async () => {
+    const { tracker, compute, loop } = setup();
+    tracker.open(7);
+    await loop.tick();
+    await loop.onJobResult(result(compute.jobs[0].jobId));
+    tracker.open(8);
+    tracker.mergeError = new Error("GitHub API 422: no pull request for aitasker/issue-7");
+
+    tracker.reply(7, "OK");
+    await loop.tick();
+    await loop.tick();
+
+    expect(tracker.commentsFor(7).at(-1)).toContain("Fusion impossible");
+    expect(tracker.commentsFor(7).at(-1)).toContain("no pull request");
+    expect(tracker.labels).toEqual([]);
+    expect(compute.jobs).toHaveLength(2);
+
+    tracker.reply(7, "OK");
+    await loop.tick();
+    expect(tracker.merges).toHaveLength(1);
+    expect(tracker.labels).toEqual([{ key: "One-Week-Apps/EFB#7", label: "aitasker:validé" }]);
   });
 
   it("OK: the merge commit is the one Studio wrote, like the project's own commits", async () => {

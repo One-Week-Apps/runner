@@ -389,7 +389,7 @@ export class IssueLoop {
         const parsed = Reply.parse(reply.body);
         if (!parsed) continue;
         if (parsed.kind === "ok") {
-          task = await this.validate(task);
+          task = await this.validateOrExplain(task);
         } else {
           const feedback = Reply.feedbackFor(parsed);
           const miss = task.missedBy(feedback, this.now());
@@ -443,6 +443,23 @@ export class IssueLoop {
     }
     await this.deps.tracker.comment(task.tracker, note(`📚 Leçon oubliée : ${lesson.text}`));
     return task.lessonForgotten();
+  }
+
+  /**
+   * A merge that fails must not hold the whole queue: the OK is read, the developer learns why,
+   * and the task waits for a new OK while the other tasks go on.
+   */
+  private async validateOrExplain(task: TrackedTask): Promise<TrackedTask> {
+    try {
+      return await this.validate(task);
+    } catch (error) {
+      this.warn(`Merge of ${task.key} failed`, error);
+      const reason = error instanceof Error ? error.message : String(error);
+      await this.deps.tracker.comment(task.tracker, note(
+        `⚠️ Fusion impossible : ${reason}. Rien n'a été fusionné ; les autres tâches continuent. Réponds OK pour réessayer une fois la cause réglée.`,
+      ));
+      return task;
+    }
   }
 
   /** OK: trunk-based by default, the work lands in the base so the next tasks start from it. */
