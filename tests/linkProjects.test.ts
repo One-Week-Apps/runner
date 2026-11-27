@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AcceptedRepos, CodeHostAccess, FolderPicker, LinkAnswer, LinkRequest, MacLinks, RepoInspection, RepoInspector } from "../src/adapters/ProjectLinking.js";
+import type { AcceptedRepos, AppScreen, CodeHostAccess, FolderPicker, LinkAnswer, LinkRequest, MacLinks, RepoInspection, RepoInspector, ScreenReader } from "../src/adapters/ProjectLinking.js";
 import { LinkProjects } from "../src/usecases/LinkProjects.js";
 
 const NOW = "2026-11-27T22:00:00.000Z";
@@ -7,6 +7,8 @@ const REQUEST: LinkRequest = { id: "l1", project: "SalsaCoach", createdAt: "2026
 
 class FakeLinks implements MacLinks {
   answers: { id: string; answer: LinkAnswer }[] = [];
+  published: { repo: string; screens: AppScreen[] }[] = [];
+  async publishScreens(repo: string, screens: AppScreen[]) { this.published.push({ repo, screens }); }
   constructor(public pending: LinkRequest[] = [REQUEST]) {}
   async pendingLinks() { return this.pending.filter((p) => !this.answers.some((a) => a.id === p.id && a.answer.status !== "asking")); }
   async answerLink(id: string, answer: LinkAnswer) { this.answers.push({ id, answer }); }
@@ -24,7 +26,8 @@ function setup({ folder = "/Users/me/Dev/Salsa" as string | null, inspection = {
     has(repo) { return accepted.includes(repo) || this.added.some((a) => a.repo === repo); },
     async add(repo, baseBranch) { this.added.push({ repo, baseBranch }); },
   };
-  const linker = new LinkProjects({ links, picker, inspector, host, repos, now: () => NOW });
+  const screens: ScreenReader = { async screens() { return [{ name: "MovesListView", root: true }, { name: "PlusMovesView" }]; } };
+  const linker = new LinkProjects({ links, picker, inspector, host, repos, screens, now: () => NOW });
   return { links, prompts, repos, linker };
 }
 
@@ -38,6 +41,8 @@ describe("LinkProjects: a project is linked to this Mac by choosing its folder",
     expect(links.answers[0]).toEqual({ id: "l1", answer: { status: "asking" } });
     expect(repos.added).toEqual([{ repo: "One-Week-Apps/SalsaCoach-iOS", baseBranch: "main" }]);
     expect(links.last()).toEqual({ status: "linked", repo: "One-Week-Apps/SalsaCoach-iOS", baseBranch: "main" });
+    // The workshop will only offer screens that exist.
+    expect(links.published).toEqual([{ repo: "One-Week-Apps/SalsaCoach-iOS", screens: [{ name: "MovesListView", root: true }, { name: "PlusMovesView" }] }]);
   });
 
   it("says plainly why it could not link, naming the folder but never its path", async () => {

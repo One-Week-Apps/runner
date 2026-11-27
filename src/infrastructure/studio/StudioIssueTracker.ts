@@ -2,7 +2,7 @@ import type { IssueTracker, MergeOutcome, ProgressView, TrackerReply, TrackerTas
 import type { ReportInput } from "../../domain/TaskReport.js";
 import { RUNNER_MARKER } from "../../domain/Reply.js";
 import { MAX_CRITERIA } from "../../adapters/Brain.js";
-import type { LinkAnswer, LinkRequest, MacLinks } from "../../adapters/ProjectLinking.js";
+import type { AppScreen, LinkAnswer, LinkRequest, MacLinks } from "../../adapters/ProjectLinking.js";
 import { VALIDATED_LABEL } from "../../usecases/IssueLoop.js";
 import { decodeFields, encodeFields, FirestoreTimestamp, type Fields } from "./firestoreValues.js";
 import { endpoints, type StudioSession } from "./StudioSession.js";
@@ -86,6 +86,12 @@ export class StudioIssueTracker implements IssueTracker, MacLinks {
       .filter((d) => (d.status === "pending" || d.status === "asking") && typeof d.project === "string" && typeof d.createdAt === "string")
       .map((d) => ({ id: d.id, project: d.project as string, createdAt: d.createdAt as string }))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  /** `apps/<owner__name>`: created or replaced, it is the Mac's own reading of the code. */
+  async publishScreens(repo: string, screens: AppScreen[]): Promise<void> {
+    const fields = encodeFields({ screens: screens.map((s) => ({ name: s.name, ...(s.root ? { root: true } : {}) })), updatedAt: this.stamp() });
+    await this.call("PATCH", `${this.documents}/apps/${repo.replace("/", "__")}`, { fields });
   }
 
   async answerLink(id: string, answer: LinkAnswer): Promise<void> {

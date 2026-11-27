@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { GitRepoInspector } from "../src/infrastructure/local/GitRepoInspector.js";
 import { JsonConfigRepos } from "../src/infrastructure/local/JsonConfigRepos.js";
 import { OsascriptFolderPicker } from "../src/infrastructure/local/OsascriptFolderPicker.js";
+import { SwiftScreenReader } from "../src/infrastructure/local/SwiftScreenReader.js";
 import { GitHubRepoAccess } from "../src/infrastructure/GitHubRepoAccess.js";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe" });
@@ -108,5 +109,45 @@ describe("OsascriptFolderPicker: the macOS window", () => {
     expect(scripts[0].join(" ")).not.toContain("Choisis « Salsa » with");
     // No other application is driven: macOS asks for no permission, like a file picker on the web.
     expect(scripts[0].join(" ")).not.toMatch(/tell application/);
+  });
+});
+
+describe("SwiftScreenReader: the app's screens, read in its code", () => {
+  function app(files: Record<string, string>) {
+    const dir = repo("https://github.com/a/App.git");
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    }
+    return dir;
+  }
+
+  it("lists SwiftUI screens and UIKit view controllers, the one opened at launch first, tests and small views left out", async () => {
+    const dir = app({
+      "App/SalsaCoachApp.swift": "@main struct SalsaCoachApp: App {\n var body: some Scene { WindowGroup {\n MovesListView(model: model)\n } }\n}",
+      "App/Views/MovesListView.swift": "struct MovesListView: View { }\nstruct MoveRow: View { }",
+      "App/Views/PlusSectionViews.swift": "struct PlusMovesView: View { }\nstruct NewBadge: View { }",
+      "App/Scenes/SettingsScreen.swift": "struct SettingsScreen: View { }",
+      "App/Legacy/LevelViewController.swift": "final class LevelViewController: UIViewController { }",
+      "AppUITests/FakeView.swift": "struct FakeView: View { }",
+      "Pods/Lib/LibView.swift": "struct LibView: View { }",
+    });
+
+    expect(await new SwiftScreenReader().screens(dir)).toEqual([
+      { name: "MovesListView", root: true },
+      { name: "LevelViewController" },
+      { name: "PlusMovesView" },
+      { name: "SettingsScreen" },
+    ]);
+  });
+
+  it("a UIKit root set in code is the screen opened at launch; no Swift at all gives no screens", async () => {
+    const dir = app({
+      "App/SceneDelegate.swift": "window.rootViewController = UINavigationController(rootViewController: HomeViewController())",
+      "App/HomeViewController.swift": "class HomeViewController: UIViewController {}",
+      "App/LevelViewController.swift": "class LevelViewController: LevelBaseViewController {}",
+    });
+    expect(await new SwiftScreenReader().screens(dir)).toEqual([{ name: "HomeViewController", root: true }, { name: "LevelViewController" }]);
+    expect(await new SwiftScreenReader().screens(mkdtempSync(join(tmpdir(), "empty-")))).toEqual([]);
   });
 });

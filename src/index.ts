@@ -17,6 +17,7 @@ import { GitHubRepoAccess } from "./infrastructure/GitHubRepoAccess.js";
 import { GitRepoInspector } from "./infrastructure/local/GitRepoInspector.js";
 import { JsonConfigRepos } from "./infrastructure/local/JsonConfigRepos.js";
 import { OsascriptFolderPicker } from "./infrastructure/local/OsascriptFolderPicker.js";
+import { SwiftScreenReader } from "./infrastructure/local/SwiftScreenReader.js";
 
 const DATA_DIR = join(homedir(), ".aitasker");
 const PORT = Number(process.env.PORT ?? 3939);
@@ -99,6 +100,7 @@ async function main(): Promise<void> {
         inspector: new GitRepoInspector(),
         host: new GitHubRepoAccess(githubToken()),
         repos: new JsonConfigRepos(CONFIG_PATH, config.repos),
+        screens: new SwiftScreenReader(),
       })
     : null;
 

@@ -20,6 +20,19 @@ export interface MacLinks {
   /** Requests for this Mac still waiting for an answer, oldest first. */
   pendingLinks(): Promise<LinkRequest[]>;
   answerLink(id: string, answer: LinkAnswer): Promise<void>;
+  /** The app's screens, for Studio's workshop: it only offers screens that exist. */
+  publishScreens(repo: string, screens: AppScreen[]): Promise<void>;
+}
+
+/** A screen as named in the app's code; `root`: the one opened at launch. */
+export interface AppScreen {
+  name: string;
+  root?: boolean;
+}
+
+export interface ScreenReader {
+  /** The screens declared in the repository holding this folder, the one opened at launch first. */
+  screens(folder: string): Promise<AppScreen[]>;
 }
 
 export interface FolderPicker {

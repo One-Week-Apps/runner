@@ -1,4 +1,4 @@
-import type { AcceptedRepos, CodeHostAccess, FolderPicker, LinkAnswer, LinkRequest, MacLinks, RepoInspector } from "../adapters/ProjectLinking.js";
+import type { AcceptedRepos, CodeHostAccess, FolderPicker, LinkAnswer, LinkRequest, MacLinks, RepoInspector, ScreenReader } from "../adapters/ProjectLinking.js";
 
 /** Past this, nobody is waiting in front of Focus any more: no window pops up out of the blue. */
 const REQUEST_LIFETIME_MS = 60 * 60 * 1000;
@@ -9,7 +9,10 @@ export interface LinkProjectsDeps {
   inspector: RepoInspector;
   host: CodeHostAccess;
   repos: AcceptedRepos;
+  /** Reads the app's screens for Studio's workshop; without it, the workshop guesses. */
+  screens?: ScreenReader;
   now?: () => string;
+  warn?: (message: string, error: unknown) => void;
 }
 
 /**
@@ -68,8 +71,19 @@ export class LinkProjects {
         if (access === null) return failed("Ton Mac n'est pas connecté à GitHub : lance « gh auth login » dans le Terminal, puis relie à nouveau.");
         if (!access) return failed(`Ton Mac n'a pas accès à ${found.repo} sur GitHub : vérifie que ton compte GitHub sur ce Mac y a accès.`);
         if (!this.deps.repos.has(found.repo)) await this.deps.repos.add(found.repo, found.baseBranch);
+        await this.publishScreens(folder, found.repo);
         return { status: "linked", repo: found.repo, baseBranch: found.baseBranch };
       }
+    }
+  }
+
+  /** A screen list that cannot be read or sent never fails the link: the workshop simply guesses. */
+  private async publishScreens(folder: string, repo: string): Promise<void> {
+    if (!this.deps.screens) return;
+    try {
+      await this.deps.links.publishScreens(repo, await this.deps.screens.screens(folder));
+    } catch (error) {
+      (this.deps.warn ?? ((m, e) => console.warn(m, e)))(`Screens of ${repo} not published`, error);
     }
   }
 }
