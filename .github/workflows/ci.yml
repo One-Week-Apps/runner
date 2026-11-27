@@ -22,7 +22,8 @@ jobs:
       - run: npm run build
 
   compute-agent:
-    runs-on: ubuntu-latest
+    # Python 3.9 (the one Xcode ships on the Macs) is no longer built for ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python: ["3.9", "3.12"]
