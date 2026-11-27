@@ -21,6 +21,13 @@ export interface BriefRequest {
   feedback: string | null;
   /** The Runner can plug the task's tools in (local MCP server, test-first lock); older Runners leave it out. */
   taskTools?: boolean;
+  /** What the developer validated in Focus's workshop: the scope, and the report's criteria as they are. */
+  validated?: ValidatedBrief;
+}
+
+export interface ValidatedBrief {
+  brief: string;
+  criteria: string[];
 }
 
 /**
@@ -60,18 +67,20 @@ export interface Brief {
   footprint?: Footprint;
   /** The task is too ambiguous to run: asked to the developer before any attempt. */
   question?: string;
-  /** Tools Studio provides for this task only; passed to the compute agent as they are. */
-  toolkit?: TaskToolkit;
+  /** Tools for this task only (local MCP server, test-first lock), sent when it changes a behaviour. */
+  toolkit?: Toolkit;
 }
 
 /**
- * Tools for one task, provided by Studio: files written outside the repository, a local MCP server whose tools
- * are allowed to Claude Code, and an optional hook on file writes. The compute agent fills the placeholders
- * ({folder}, {state}, {repo}, {scheme}, {simulator}, {workspace}, {project}) and deletes everything afterwards.
+ * Tools for one task: files the Mac writes outside the repository, how to start them, then deletes.
+ * Placeholders the Mac fills: {folder} (where the files are), {state} (a state folder), {repo}, {scheme},
+ * {simulator}, {workspace}, {project} (empty when absent).
  */
-export interface TaskToolkit {
+export interface Toolkit {
   files: Record<string, string>;
+  /** Local MCP server, stdio; its tools are allowed to the agent and nothing else is. */
   server: { name: string; command: string[]; tools: string[] };
+  /** PreToolUse hook on file writes (exit 2 refuses, with its message). */
   hook?: { matcher: string; command: string[] };
 }
 

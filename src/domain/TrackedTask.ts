@@ -102,6 +102,8 @@ export class TrackedTask {
   }
 
   get key(): string { return this.props.task.key; }
+  /** The brief the developer validated in Focus's workshop, if any. */
+  get validated(): TrackerTask["validated"] { return this.props.task.validated; }
   get tracker(): TrackerTask { return this.props.task; }
   /** Technical number, unique per run on the Mac (screenshot paths, commit). */
   get attempt(): number { return this.props.attempts; }

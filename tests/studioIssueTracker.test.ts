@@ -40,6 +40,22 @@ const TASK: TrackerTask = { key: "studio:t1", repo: "One-Week-Apps/EFB", number:
 const NOW = () => "2026-10-20T10:00:00.000Z";
 
 describe("StudioIssueTracker: the Runner picks up tasks from the Focus app", () => {
+  it("reads the brief validated in Focus's workshop with the task", async () => {
+    const fb = fakeFirebase({
+      [`POST ${DOCS}:runQuery`]: () => [
+        { document: { name: `${DOCS}/tasks/t1`, fields: encodeFields({
+          number: 3, title: "Agrandir le bouton", body: "", repo: "One-Week-Apps/EFB", open: true,
+          brief: "Le bouton Jouer passe à 44 pt.", criteria: ["Accueil : bouton Jouer de 44 pt"],
+        }) } },
+      ],
+    });
+    const tracker = new StudioIssueTracker(fb.session, undefined, fb.fetchImpl, NOW);
+
+    expect(await tracker.pendingTasks("One-Week-Apps/EFB")).toEqual([
+      { ...TASK, validated: { brief: "Le bouton Jouer passe à 44 pt.", criteria: ["Accueil : bouton Jouer de 44 pt"] } },
+    ]);
+  });
+
   it("lists the repository's open tasks in order, with the Mac's token", async () => {
     const fb = fakeFirebase({
       [`POST ${DOCS}:runQuery`]: () => [

@@ -1,3 +1,5 @@
+import type { ValidatedBrief } from "./Brain.js";
+
 /** A task as the tracker describes it (a GitHub issue, a Studio task). */
 export interface TrackerTask {
   key: string;          // stable id, e.g. "owner/app#7"
@@ -11,6 +13,8 @@ export interface TrackerTask {
   followUp?: boolean;
   /** Position the developer gave it in the Runner's queue (lower first); creation order otherwise. */
   rank?: number;
+  /** What the developer validated in Focus's workshop before sending it: Studio writes the instructions from it. */
+  validated?: ValidatedBrief;
 }
 
 export interface TrackerReply {

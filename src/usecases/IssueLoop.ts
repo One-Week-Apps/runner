@@ -336,7 +336,7 @@ export class IssueLoop {
     try {
       return await this.deps.brain.brief({
         task: task.key, app: appOf(task), title: task.title, body: task.body, attempt: task.shownAttempt + 1, feedback: task.lastFeedback,
-        taskTools: true,
+        taskTools: true, ...(task.validated ? { validated: task.validated } : {}),
       });
     } catch (error) {
       this.failed(task, "Instructions", error);
@@ -553,7 +553,10 @@ export class IssueLoop {
     if (!next) return;
     let brief: Brief;
     try {
-      brief = await this.deps.brain.brief({ task: next.key, app: appOf(next), title: next.title, body: next.body, attempt: 1, feedback: null });
+      brief = await this.deps.brain.brief({
+        task: next.key, app: appOf(next), title: next.title, body: next.body, attempt: 1, feedback: null,
+        ...(next.validated ? { validated: next.validated } : {}),
+      });
     } catch (error) {
       this.failed(next, "Preparation", error);
       await this.deps.store.save(next.preparedWith(null, null));

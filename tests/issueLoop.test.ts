@@ -9,7 +9,7 @@ import { TaskReport, type ReportInput } from "../src/domain/TaskReport.js";
 import { JsonFileTrackedTaskRepository } from "../src/infrastructure/JsonFileTrackedTaskRepository.js";
 import { IssueLoop, type IssueLoopConfig } from "../src/usecases/IssueLoop.js";
 import { RUNNER_MARKER } from "../src/domain/Reply.js";
-import { BrainRefusal, type Brain, type Brief, type BriefRequest, type CodeReview, type CodeReviewRequest, type ExecutionPlan, type Lesson, type LessonRequest, type ReviewRequest, type UxReview } from "../src/adapters/Brain.js";
+import { BrainRefusal, type Brain, type Brief, type BriefRequest, type CodeReview, type CodeReviewRequest, type ExecutionPlan, type Lesson, type LessonRequest, type ReviewRequest, type UxReview, type ValidatedBrief } from "../src/adapters/Brain.js";
 import type { ReviewerMiss, ReviewerMisses } from "../src/adapters/ReviewerMisses.js";
 
 class FakeTracker implements IssueTracker {
@@ -92,8 +92,8 @@ class FakeTracker implements IssueTracker {
     this.issues = this.issues.filter((i) => i.number !== number);
   }
 
-  open(number: number, author = "octocat", title = `Tâche ${number}`, body = "") {
-    this.issues.push({ key: `One-Week-Apps/EFB#${number}`, repo: "One-Week-Apps/EFB", number, title, body, author, url: `https://gh/${number}` });
+  open(number: number, author = "octocat", title = `Tâche ${number}`, body = "", validated?: ValidatedBrief) {
+    this.issues.push({ key: `One-Week-Apps/EFB#${number}`, repo: "One-Week-Apps/EFB", number, title, body, author, url: `https://gh/${number}`, ...(validated ? { validated } : {}) });
   }
   reply(number: number, body: string, author = "octocat") {
     const key = `One-Week-Apps/EFB#${number}`;
@@ -361,6 +361,18 @@ describe("IssueLoop: an issue becomes a Runner task", () => {
     expect(tracker.commentsFor(7).at(-1)).toContain("fusionné dans chore/xcode27");
     expect(tracker.commentsFor(7).at(-1)).toContain("https://pr/7");
     expect(compute.jobs).toHaveLength(1);
+  });
+
+  it("a task validated in Focus's workshop: Studio writes the instructions from that brief", async () => {
+    const brain = new FakeBrain();
+    const { tracker, loop } = setup(brain);
+    const validated = { brief: "Le bouton Jouer passe à 44 pt.", criteria: ["Accueil : bouton Jouer de 44 pt"] };
+    tracker.open(7, "octocat", "Agrandir le bouton", "", validated);
+
+    await loop.tick();
+
+    expect(brain.briefs.length).toBeGreaterThan(0);
+    expect(brain.briefs.every((b) => JSON.stringify(b.validated) === JSON.stringify(validated))).toBe(true);
   });
 
   it("OK whose merge fails: the developer is told, the OK is read once and the queue goes on", async () => {

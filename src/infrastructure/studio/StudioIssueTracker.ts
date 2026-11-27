@@ -1,6 +1,7 @@
 import type { IssueTracker, MergeOutcome, ProgressView, TrackerReply, TrackerTask } from "../../adapters/IssueTracker.js";
 import type { ReportInput } from "../../domain/TaskReport.js";
 import { RUNNER_MARKER } from "../../domain/Reply.js";
+import { MAX_CRITERIA } from "../../adapters/Brain.js";
 import { VALIDATED_LABEL } from "../../usecases/IssueLoop.js";
 import { decodeFields, encodeFields, FirestoreTimestamp, type Fields } from "./firestoreValues.js";
 import { endpoints, type StudioSession } from "./StudioSession.js";
@@ -92,11 +93,15 @@ export class StudioIssueTracker implements IssueTracker {
     });
     return rows.filter((row) => row.document).map(({ document }) => {
       const id = document!.name.split("/").pop()!;
-      const data = decodeFields(document!.fields ?? {}) as { number: number; title: string; body?: string; followUpOf?: string; rank?: number };
+      const data = decodeFields(document!.fields ?? {}) as { number: number; title: string; body?: string; followUpOf?: string; rank?: number; brief?: unknown; criteria?: unknown };
+      const validated = typeof data.brief === "string" && data.brief.trim()
+        ? { brief: data.brief.trim(), criteria: Array.isArray(data.criteria) ? data.criteria.filter((c): c is string => typeof c === "string" && !!c.trim()).slice(0, MAX_CRITERIA) : [] }
+        : null;
       return {
         key: `${STUDIO_KEY_PREFIX}${id}`, repo, number: data.number, title: data.title, body: data.body ?? "",
         author: this.session.uid, url: `${FOCUS_SCHEME}task/${id}`, ...(data.followUpOf ? { followUp: true } : {}),
         ...(typeof data.rank === "number" ? { rank: data.rank } : {}),
+        ...(validated ? { validated } : {}),
       };
     });
   }
