@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { StudioIssueTracker, type CodeHost } from "../src/infrastructure/studio/StudioIssueTracker.js";
 import { StudioSession, type StudioConfig } from "../src/infrastructure/studio/StudioSession.js";
-import { decodeFields, encodeFields } from "../src/infrastructure/studio/firestoreValues.js";
+import { decodeFields, encodeFields, FirestoreTimestamp } from "../src/infrastructure/studio/firestoreValues.js";
 import type { TrackerTask } from "../src/adapters/IssueTracker.js";
 import { TrackedTask } from "../src/domain/TrackedTask.js";
 import { VALIDATED_LABEL } from "../src/usecases/IssueLoop.js";
@@ -40,6 +40,26 @@ const TASK: TrackerTask = { key: "studio:t1", repo: "One-Week-Apps/EFB", number:
 const NOW = () => "2026-10-20T10:00:00.000Z";
 
 describe("StudioIssueTracker: the Runner picks up tasks from the Focus app", () => {
+  it("reads this Mac's link requests still waiting, and answers them once", async () => {
+    const LINKS = `${DOCS}/runners/mac1/links`;
+    const fb = fakeFirebase({
+      [`GET ${LINKS}`]: () => ({ documents: [
+        { name: `${LINKS}/l2`, fields: encodeFields({ project: "Salsa", status: "pending", createdAt: new FirestoreTimestamp("2026-10-20T09:59:00.000Z") }) },
+        { name: `${LINKS}/l1`, fields: encodeFields({ project: "EFB", status: "linked", createdAt: new FirestoreTimestamp("2026-10-20T09:00:00.000Z") }) },
+      ] }),
+    });
+    const tracker = new StudioIssueTracker(fb.session, undefined, fb.fetchImpl, NOW);
+
+    expect(await tracker.pendingLinks()).toEqual([{ id: "l2", project: "Salsa", createdAt: "2026-10-20T09:59:00.000Z" }]);
+    await tracker.answerLink("l2", { status: "linked", repo: "a/Salsa", baseBranch: "main" });
+
+    const patch = fb.firestoreCalls().at(-1)!;
+    expect(patch.method).toBe("PATCH");
+    expect(patch.url).toContain(`${LINKS}/l2?`);
+    expect(patch.url).toContain("updateMask.fieldPaths=status");
+    expect(patch.body).toEqual({ fields: encodeFields({ status: "linked", repo: "a/Salsa", baseBranch: "main", answeredAt: new FirestoreTimestamp(NOW()) }) });
+  });
+
   it("reads the brief validated in Focus's workshop with the task", async () => {
     const fb = fakeFirebase({
       [`POST ${DOCS}:runQuery`]: () => [

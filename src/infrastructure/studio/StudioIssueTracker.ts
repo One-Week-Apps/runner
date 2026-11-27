@@ -2,6 +2,7 @@ import type { IssueTracker, MergeOutcome, ProgressView, TrackerReply, TrackerTas
 import type { ReportInput } from "../../domain/TaskReport.js";
 import { RUNNER_MARKER } from "../../domain/Reply.js";
 import { MAX_CRITERIA } from "../../adapters/Brain.js";
+import type { LinkAnswer, LinkRequest, MacLinks } from "../../adapters/ProjectLinking.js";
 import { VALIDATED_LABEL } from "../../usecases/IssueLoop.js";
 import { decodeFields, encodeFields, FirestoreTimestamp, type Fields } from "./firestoreValues.js";
 import { endpoints, type StudioSession } from "./StudioSession.js";
@@ -32,7 +33,7 @@ const CONTENT_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jp
  * Studio (Firebase) adapter of the IssueTracker port: tasks come from the Focus app, and progress and
  * reports go back to it as structured data. The Mac only makes outgoing requests, with its own token.
  */
-export class StudioIssueTracker implements IssueTracker {
+export class StudioIssueTracker implements IssueTracker, MacLinks {
   constructor(
     private readonly session: StudioSession,
     private readonly codeHost?: CodeHost,
@@ -75,6 +76,20 @@ export class StudioIssueTracker implements IssueTracker {
 
   private stamp(): FirestoreTimestamp {
     return new FirestoreTimestamp(this.now());
+  }
+
+  /** Focus asked to link a project to this Mac: the requests still waiting, oldest first. */
+  async pendingLinks(): Promise<LinkRequest[]> {
+    const listed = await this.call<{ documents?: FirestoreDocument[] }>("GET", `${this.documents}/runners/${this.session.runnerId}/links`);
+    return (listed?.documents ?? [])
+      .map((d) => ({ id: d.name.split("/").pop()!, ...(decodeFields(d.fields ?? {}) as { project?: unknown; status?: unknown; createdAt?: unknown }) }))
+      .filter((d) => (d.status === "pending" || d.status === "asking") && typeof d.project === "string" && typeof d.createdAt === "string")
+      .map((d) => ({ id: d.id, project: d.project as string, createdAt: d.createdAt as string }))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async answerLink(id: string, answer: LinkAnswer): Promise<void> {
+    await this.patch(`runners/${this.session.runnerId}/links/${id}`, { ...answer, answeredAt: this.stamp() });
   }
 
   /** Tells Studio this Mac is alive, so Focus can show it as connected or asleep. */

@@ -12,6 +12,11 @@ import { StudioBrain } from "./infrastructure/studio/StudioBrain.js";
 import { StudioIssueTracker } from "./infrastructure/studio/StudioIssueTracker.js";
 import { StudioSession, loadSession, saveSession, type StudioConfig } from "./infrastructure/studio/StudioSession.js";
 import type { IssueTracker } from "./adapters/IssueTracker.js";
+import { LinkProjects } from "./usecases/LinkProjects.js";
+import { GitHubRepoAccess } from "./infrastructure/GitHubRepoAccess.js";
+import { GitRepoInspector } from "./infrastructure/local/GitRepoInspector.js";
+import { JsonConfigRepos } from "./infrastructure/local/JsonConfigRepos.js";
+import { OsascriptFolderPicker } from "./infrastructure/local/OsascriptFolderPicker.js";
 
 const DATA_DIR = join(homedir(), ".aitasker");
 const PORT = Number(process.env.PORT ?? 3939);
@@ -86,6 +91,17 @@ async function main(): Promise<void> {
       })
     : undefined;
 
+  // Focus asks to link a project to this Mac: the window opens here, only a folder chosen here adds a repository.
+  const linker = config && session
+    ? new LinkProjects({
+        links: new StudioIssueTracker(session),
+        picker: new OsascriptFolderPicker(),
+        inspector: new GitRepoInspector(),
+        host: new GitHubRepoAccess(githubToken()),
+        repos: new JsonConfigRepos(CONFIG_PATH, config.repos),
+      })
+    : null;
+
   createApp({ issueJobs: loop }).listen(PORT, HOST, () => {
     console.log(`Runner listening on ${HOST}:${PORT}`);
     console.log(config
@@ -96,6 +112,8 @@ async function main(): Promise<void> {
   if (loop) {
     let busy = false;
     const poll = async () => {
+      // Not awaited: the window may stay open for minutes, tasks keep going meanwhile.
+      void linker?.tick().catch((err) => console.error("Linking a project failed:", err));
       if (busy) return; // never two passes at once
       busy = true;
       try {
