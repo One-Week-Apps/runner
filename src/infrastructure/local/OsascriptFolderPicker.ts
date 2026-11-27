@@ -6,13 +6,13 @@ import type { FolderPicker } from "../../adapters/ProjectLinking.js";
 const WINDOW_TIMEOUT_MS = 10 * 60 * 1000;
 
 // The prompt is passed as an argument (argv), never pasted into the script: no quoting to escape.
+// osascript brings itself to the front and shows the window: no other application is driven, so macOS asks
+// for no permission (going through System Events did).
 const SCRIPT = [
   "on run argv",
-  'tell application "System Events"',
   "activate",
   "set chosen to choose folder with prompt (item 1 of argv)",
   "return POSIX path of chosen",
-  "end tell",
   "end run",
 ];
 

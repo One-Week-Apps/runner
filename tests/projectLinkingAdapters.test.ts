@@ -106,5 +106,7 @@ describe("OsascriptFolderPicker: the macOS window", () => {
     // The prompt reaches the script as an argument, never pasted into its code.
     expect(scripts[0].at(-1)).toBe("Choisis « Salsa »");
     expect(scripts[0].join(" ")).not.toContain("Choisis « Salsa » with");
+    // No other application is driven: macOS asks for no permission, like a file picker on the web.
+    expect(scripts[0].join(" ")).not.toMatch(/tell application/);
   });
 });
