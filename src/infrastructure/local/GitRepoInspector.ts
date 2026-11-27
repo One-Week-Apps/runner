@@ -24,7 +24,8 @@ export class GitRepoInspector implements RepoInspector {
     const remotes = (await git(top, ["remote"])).split("\n").filter(Boolean);
     if (remotes.length === 0) return { kind: "no-remote" };
     const remote = remotes.includes("origin") ? "origin" : remotes[0];
-    const match = REMOTE.exec(await git(top, ["remote", "get-url", remote]));
+    // The address as written (get-url would apply the developer's own `insteadOf` rewrites).
+    const match = REMOTE.exec(await git(top, ["config", "--get", `remote.${remote}.url`]));
     if (!match) return { kind: "other-host", host: "un hébergeur inconnu" };
     const host = match[1].toLowerCase();
     if (host !== "github.com") return { kind: "other-host", host };
@@ -32,11 +33,17 @@ export class GitRepoInspector implements RepoInspector {
   }
 }
 
-/** The remote's default branch as git last saw it; otherwise the branch checked out; otherwise main. */
+/**
+ * The remote's default branch: as git last saw it, otherwise as the remote says now; the branch checked out
+ * only as a last resort (it may be a feature branch); otherwise main.
+ */
 async function defaultBranch(top: string, remote: string): Promise<string> {
   try {
     return (await git(top, ["symbolic-ref", "--short", `refs/remotes/${remote}/HEAD`])).replace(`${remote}/`, "");
   } catch {
+    // "ref: refs/heads/main\tHEAD" on the first line.
+    const announced = /^ref: refs\/heads\/(\S+)\s+HEAD/m.exec(await git(top, ["ls-remote", "--symref", remote, "HEAD"]).catch(() => ""));
+    if (announced) return announced[1];
     try {
       const current = await git(top, ["rev-parse", "--abbrev-ref", "HEAD"]);
       return current && current !== "HEAD" ? current : "main";

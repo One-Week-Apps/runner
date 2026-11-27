@@ -34,6 +34,22 @@ describe("GitRepoInspector: what the chosen folder holds", () => {
       .toEqual({ kind: "github", repo: "One-Week-Apps/EscapeFromBlindness", baseBranch: "master" });
   });
 
+  it("asks the remote for its default branch when git never saw it, not the branch being worked on", async () => {
+    const bare = mkdtempSync(join(tmpdir(), "origin-"));
+    git(bare, "init", "-q", "--bare", "-b", "trunk");
+    const seed = mkdtempSync(join(tmpdir(), "seed-"));
+    git(seed, "init", "-q", "-b", "trunk");
+    git(seed, "commit", "-q", "--allow-empty", "-m", "start");
+    git(seed, "push", "-q", bare, "trunk");
+    const work = mkdtempSync(join(tmpdir(), "work-"));
+    git(work, "init", "-q", "-b", "feature/plus");
+    git(work, "remote", "add", "origin", "https://github.com/One-Week-Apps/SalsaCoach-iOS.git");
+    // The GitHub address points to the local bare repository, as a real clone would reach GitHub.
+    git(work, "config", `url.${bare}.insteadOf`, "https://github.com/One-Week-Apps/SalsaCoach-iOS.git");
+
+    expect(await inspector.inspect(work)).toEqual({ kind: "github", repo: "One-Week-Apps/SalsaCoach-iOS", baseBranch: "trunk" });
+  });
+
   it("tells a folder without git, a repository without remote and one hosted elsewhere apart", async () => {
     expect(await inspector.inspect(mkdtempSync(join(tmpdir(), "plain-")))).toEqual({ kind: "not-git" });
     expect(await inspector.inspect(repo())).toEqual({ kind: "no-remote" });
