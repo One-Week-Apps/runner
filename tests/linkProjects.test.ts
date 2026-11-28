@@ -27,13 +27,14 @@ function setup({ folder = "/Users/me/Dev/Salsa" as string | null, inspection = {
     async add(repo, baseBranch) { this.added.push({ repo, baseBranch }); },
   };
   const screens: ScreenReader = { async screens() { return [{ name: "MovesListView", root: true }, { name: "PlusMovesView" }]; } };
-  const linker = new LinkProjects({ links, picker, inspector, host, repos, screens, now: () => NOW });
-  return { links, prompts, repos, linker };
+  const linked: string[] = [];
+  const linker = new LinkProjects({ links, picker, inspector, host, repos, screens, now: () => NOW, onLinked: (repo) => linked.push(repo) });
+  return { links, prompts, repos, linker, linked };
 }
 
 describe("LinkProjects: a project is linked to this Mac by choosing its folder", () => {
   it("asks for the folder on the Mac, finds the GitHub repository and accepts it", async () => {
-    const { links, prompts, repos, linker } = setup();
+    const { links, prompts, repos, linker, linked } = setup();
 
     await linker.tick();
 
@@ -43,6 +44,8 @@ describe("LinkProjects: a project is linked to this Mac by choosing its folder",
     expect(links.last()).toEqual({ status: "linked", repo: "One-Week-Apps/SalsaCoach-iOS", baseBranch: "main" });
     // The workshop will only offer screens that exist.
     expect(links.published).toEqual([{ repo: "One-Week-Apps/SalsaCoach-iOS", screens: [{ name: "MovesListView", root: true }, { name: "PlusMovesView" }] }]);
+    // Its screenshots follow, in the background.
+    expect(linked).toEqual(["One-Week-Apps/SalsaCoach-iOS"]);
   });
 
   it("says plainly why it could not link, naming the folder but never its path", async () => {

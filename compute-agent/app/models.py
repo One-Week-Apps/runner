@@ -89,3 +89,19 @@ class JobCallbackBody(CamelModel):
     # Claude Code did not work at all (usage limit, login…): its own words, so the Runner tells the developer
     # instead of "fixing" a task nobody touched.
     dev_error: Optional[str] = None
+
+
+class CapturesRequest(CamelModel):
+    """The app's screens as they are today: its existing UI tests on the base branch, in the Runner's own clone."""
+    job_id: str
+    repo: str
+    clone_url: str
+    base_branch: str = "main"
+    callback_url: str
+
+
+class CapturesCallbackBody(CamelModel):
+    outcome: Literal["success", "failure"]
+    # Kept even when a test fails or the simulator crashes: the screens already taken still serve.
+    nodes: list[NodeCapture]
+    error: Optional[str] = None

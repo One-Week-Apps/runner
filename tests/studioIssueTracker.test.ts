@@ -222,6 +222,26 @@ describe("StudioIssueTracker: the Runner picks up tasks from the Focus app", () 
     expect(tracker.codeUrl(TASK, "aitasker/tache-3", "main")).toBe("https://github.com/compare/main...aitasker/tache-3");
   });
 
+  it("a re-link rewrites only the screen list: the screenshots Studio kept for the app stay", async () => {
+    const fb = fakeFirebase();
+    const tracker = new StudioIssueTracker(fb.session, undefined, fb.fetchImpl, NOW);
+
+    await tracker.publishScreens("One-Week-Apps/SalsaCoach-iOS", [{ name: "StatsView" }]);
+
+    const call = fb.firestoreCalls()[0];
+    expect(call.url).toContain("/apps/One-Week-Apps__SalsaCoach-iOS?updateMask.fieldPaths=screens&updateMask.fieldPaths=updatedAt");
+    expect(call.url).not.toContain("currentDocument");
+  });
+
+  it("hosts the app's screenshots next to its screen list, not in a task", async () => {
+    const fb = fakeFirebase();
+    const tracker = new StudioIssueTracker(fb.session, undefined, fb.fetchImpl, NOW);
+
+    const url = await tracker.publishAppImage("One-Week-Apps/SalsaCoach-iOS", "StatsUITests/1-week.png", new Uint8Array([1]));
+
+    expect(decodeURIComponent(url)).toContain("users/u1/apps/One-Week-Apps__SalsaCoach-iOS/captures/StatsUITests/1-week.png");
+  });
+
   it("writes how the merge went on the task, for Focus's « Terminées aujourd'hui »", async () => {
     const fb = fakeFirebase();
     const tracker = new StudioIssueTracker(fb.session, undefined, fb.fetchImpl, NOW);

@@ -1,3 +1,4 @@
+import type { AppImages } from "../../adapters/ScreenCaptures.js";
 import type { IssueTracker, MergeNote, MergeOutcome, ProgressView, TrackerReply, TrackerTask } from "../../adapters/IssueTracker.js";
 import type { ReportInput } from "../../domain/TaskReport.js";
 import { RUNNER_MARKER } from "../../domain/Reply.js";
@@ -33,7 +34,7 @@ const CONTENT_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jp
  * Studio (Firebase) adapter of the IssueTracker port: tasks come from the Focus app, and progress and
  * reports go back to it as structured data. The Mac only makes outgoing requests, with its own token.
  */
-export class StudioIssueTracker implements IssueTracker, MacLinks {
+export class StudioIssueTracker implements IssueTracker, MacLinks, AppImages {
   constructor(
     private readonly session: StudioSession,
     private readonly codeHost?: CodeHost,
@@ -91,7 +92,8 @@ export class StudioIssueTracker implements IssueTracker, MacLinks {
   /** `apps/<owner__name>`: created or replaced, it is the Mac's own reading of the code. */
   async publishScreens(repo: string, screens: AppScreen[]): Promise<void> {
     const fields = encodeFields({ screens: screens.map((s) => ({ name: s.name, ...(s.root ? { root: true } : {}) })), updatedAt: this.stamp() });
-    await this.call("PATCH", `${this.documents}/apps/${repo.replace("/", "__")}`, { fields });
+    // Only these fields: the screenshots Studio labelled for the app stay across re-links.
+    await this.call("PATCH", `${this.documents}/apps/${repo.replace("/", "__")}?updateMask.fieldPaths=screens&updateMask.fieldPaths=updatedAt`, { fields });
   }
 
   async answerLink(id: string, answer: LinkAnswer): Promise<void> {
@@ -148,8 +150,16 @@ export class StudioIssueTracker implements IssueTracker, MacLinks {
   }
 
   async publishImage(task: TrackerTask, path: string, bytes: Uint8Array): Promise<string> {
+    return this.upload(`users/${this.session.uid}/tasks/${this.taskId(task)}/${path}`, path, bytes);
+  }
+
+  /** The app's screens taken in the background, next to its screen list (`apps/<owner__name>`). */
+  async publishAppImage(repo: string, path: string, bytes: Uint8Array): Promise<string> {
+    return this.upload(`users/${this.session.uid}/apps/${repo.replace("/", "__")}/captures/${path}`, path, bytes);
+  }
+
+  private async upload(objectPath: string, path: string, bytes: Uint8Array): Promise<string> {
     const base = endpoints(this.session.config).storage;
-    const objectPath = `users/${this.session.uid}/tasks/${this.taskId(task)}/${path}`;
     const res = await this.fetchImpl(`${base}?uploadType=media&name=${encodeURIComponent(objectPath)}`, {
       method: "POST",
       headers: {

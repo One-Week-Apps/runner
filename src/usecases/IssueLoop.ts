@@ -83,6 +83,8 @@ export interface IssueLoopDeps {
   brain?: Brain;
   /** Log of KOs on reports the reviewers had approved. */
   misses?: ReviewerMisses;
+  /** True while the app's screens are being captured: no task starts until the captures gave way. */
+  holdStart?: () => boolean;
   now?: () => string;
   /** Where non-fatal failures (brain down, screenshot refused) are reported. */
   warn?: (message: string, error: unknown) => void;
@@ -588,7 +590,15 @@ export class IssueLoop {
   }
 
   /** The scheduler's pick (see `Scheduler`); small tasks on the same screen ride along one attempt. */
+  /** For background work (the app's screens): it only runs when no task runs or waits to start. */
+  async activity(): Promise<"idle" | "running" | "waiting"> {
+    const tasks = (await this.deps.store.all()).filter((t) => this.deps.tracker.tracks(t.key));
+    if (tasks.some((t) => t.is("running"))) return "running";
+    return Scheduler.plan(tasks, this.lastRepo).start ? "waiting" : "idle";
+  }
+
   private async startNextIfIdle(): Promise<void> {
+    if (this.deps.holdStart?.()) return;
     const tasks = (await this.deps.store.all()).filter((t) => this.deps.tracker.tracks(t.key));
     const { start } = Scheduler.plan(tasks, this.lastRepo);
     if (!start) return;

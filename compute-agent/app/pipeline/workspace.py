@@ -48,6 +48,28 @@ async def prepare_workspace(
     return cwd
 
 
+async def prepare_snapshot(
+    runner: CommandRunner,
+    *,
+    repos_dir: Path,
+    slug: str,
+    clone_url: str,
+    base_branch: str,
+    timeout: float,
+) -> str:
+    """The base branch as it is now, in a clone of its own: the tasks' clone and their branches stay untouched."""
+    path = Path(repos_dir) / ".captures" / slug
+    if not (path / ".git").exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        await _git(runner, ["clone", clone_url, str(path)], cwd=str(path.parent), timeout=timeout, what="git clone")
+    cwd = str(path)
+    await _git(runner, ["fetch", "origin", "--prune"], cwd=cwd, timeout=timeout, what="git fetch")
+    await _git(runner, ["reset", "--hard"], cwd=cwd, timeout=timeout, what="git reset")
+    await _git(runner, ["clean", "-fd"], cwd=cwd, timeout=timeout, what="git clean")
+    await _git(runner, ["checkout", "--detach", f"origin/{base_branch}"], cwd=cwd, timeout=timeout, what="git checkout")
+    return cwd
+
+
 async def _shares_history(runner: CommandRunner, *, cwd: str, branch: str, base_branch: str, timeout: float) -> bool:
     """`git merge-base` exits with 1 when the two have no commit in common."""
     result = await runner.run(["git", "merge-base", branch, f"origin/{base_branch}"], cwd=cwd, timeout=timeout)

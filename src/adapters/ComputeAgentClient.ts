@@ -30,3 +30,18 @@ export class ComputeAgentUnreachableError extends Error {}
 export interface ComputeAgentClient {
   triggerJob(payload: TriggerJobPayload): Promise<void>;
 }
+
+/** The app's screens as they are today: its existing UI tests on the base branch, in a clone of their own. */
+export interface CapturesPayload {
+  jobId: string;
+  repo: string;
+  cloneUrl: string;
+  baseBranch: string;
+  callbackUrl: string;
+}
+
+/** Background captures, at low priority on the Mac: a task cancels them. */
+export interface ScreenCaptureAgent {
+  triggerCaptures(payload: CapturesPayload): Promise<void>;
+  cancelCaptures(jobId: string): Promise<void>;
+}

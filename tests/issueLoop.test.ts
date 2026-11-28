@@ -190,6 +190,14 @@ class RecordingMisses implements ReviewerMisses {
   }
 }
 
+function setupParts() {
+  return {
+    tracker: new FakeTracker(), compute: new RecordingCompute(), config: CONFIG,
+    store: new JsonFileTrackedTaskRepository(join(tmpdir(), `aitasker-tasks-${randomUUID()}.json`)),
+    fetchImage: async () => new Uint8Array([1, 2, 3]),
+  };
+}
+
 function setup(brain?: Brain, config: Partial<IssueLoopConfig> = {}) {
   const tracker = new FakeTracker();
   const compute = new RecordingCompute();
@@ -347,6 +355,23 @@ describe("IssueLoop: an issue becomes a Runner task", () => {
       lastFeedback: "Scénario 1, étape 2 : le bouton est encore trop petit",
     });
     expect(tracker.commentsFor(7).at(-1)).toContain("Tentative 2 lancée");
+  });
+
+  it("while the app's screens are captured, a new task waits; the loop says it is waiting, so the captures give way", async () => {
+    const { tracker, compute, store, config, fetchImage } = setupParts();
+    let capturing = true;
+    const loop = new IssueLoop({ tracker, compute, store, config, fetchImage, holdStart: () => capturing, now: () => "2026-10-21T18:00:00Z", warn: () => undefined });
+    expect(await loop.activity()).toBe("idle");
+    tracker.open(7);
+
+    await loop.tick();
+    expect(compute.jobs).toEqual([]);
+    expect(await loop.activity()).toBe("waiting");
+
+    capturing = false;
+    await loop.tick();
+    expect(compute.jobs).toHaveLength(1);
+    expect(await loop.activity()).toBe("running");
   });
 
   it("OK: merges into the base branch, labels the issue as validated, then stays still", async () => {

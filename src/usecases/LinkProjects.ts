@@ -11,6 +11,8 @@ export interface LinkProjectsDeps {
   repos: AcceptedRepos;
   /** Reads the app's screens for Studio's workshop; without it, the workshop guesses. */
   screens?: ScreenReader;
+  /** A newly linked repository: its screens are captured in the background. */
+  onLinked?: (repo: string) => void;
   now?: () => string;
   warn?: (message: string, error: unknown) => void;
 }
@@ -72,6 +74,7 @@ export class LinkProjects {
         if (!access) return failed(`Ton Mac n'a pas accès à ${found.repo} sur GitHub : vérifie que ton compte GitHub sur ce Mac y a accès.`);
         if (!this.deps.repos.has(found.repo)) await this.deps.repos.add(found.repo, found.baseBranch);
         await this.publishScreens(folder, found.repo);
+        this.deps.onLinked?.(found.repo);
         return { status: "linked", repo: found.repo, baseBranch: found.baseBranch };
       }
     }

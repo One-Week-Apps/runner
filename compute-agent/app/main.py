@@ -6,8 +6,9 @@ from fastapi import BackgroundTasks, FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.job_runner import run_job
-from app.models import JobRequest
-from app.pipeline.command_runner import SubprocessCommandRunner
+from app.models import CapturesRequest, JobRequest
+from app.pipeline.command_runner import LowPriorityCommandRunner, SubprocessCommandRunner
+from app.screen_captures import run_captures
 from app.pipeline.preflight import pick_simulators
 from app.settings import settings
 
@@ -52,3 +53,30 @@ async def create_job(job: JobRequest, background_tasks: BackgroundTasks) -> dict
         repos_dir=settings.repos_dir,
     )
     return {"jobId": job.job_id, "status": "accepted"}
+
+
+# The app's screens, taken in the background: one job at a time, cancelled as soon as a task needs the simulator.
+_captures: "dict[str, asyncio.Task]" = {}
+
+
+@app.post("/captures", status_code=202)
+async def create_captures(job: CapturesRequest) -> dict[str, str]:
+    task = asyncio.get_running_loop().create_task(run_captures(
+        job,
+        runner=LowPriorityCommandRunner(SubprocessCommandRunner()),
+        timeout_seconds=settings.captures_timeout_seconds,
+        screenshots_dir=settings.screenshots_dir.resolve(),
+        base_url=settings.self_base_url,
+        repos_dir=settings.repos_dir,
+    ))
+    _captures[job.job_id] = task
+    task.add_done_callback(lambda _: _captures.pop(job.job_id, None))
+    return {"jobId": job.job_id, "status": "accepted"}
+
+
+@app.delete("/captures/{job_id}")
+async def cancel_captures(job_id: str) -> dict[str, str]:
+    task = _captures.get(job_id)
+    if task:
+        task.cancel()
+    return {"jobId": job_id, "status": "cancelled" if task else "unknown"}

@@ -1,4 +1,5 @@
 import { BrainRefusal, type Brain, type Brief, BriefRequest, CodeReview, CodeReviewRequest, Lesson, LessonRequest, ReviewRequest, UxReview } from "../../adapters/Brain.js";
+import type { LabelScreensRequest, ScreenLabeler } from "../../adapters/ScreenCaptures.js";
 import type { StudioSession } from "./StudioSession.js";
 
 /** A Studio function call is capped at 10 MB: screenshots beyond this budget stay in the report but are not reviewed. */
@@ -18,7 +19,7 @@ export function brainUrl(pairUrl: string): string {
  * The One Week Apps brain as seen from the Mac: every call goes to Studio with the Mac's token.
  * The know-how itself never lives here; only its conclusions for the task come back.
  */
-export class StudioBrain implements Brain {
+export class StudioBrain implements Brain, ScreenLabeler {
   constructor(
     private readonly session: StudioSession,
     private readonly url: string = brainUrl(session.config.pairUrl),
@@ -46,6 +47,11 @@ export class StudioBrain implements Brain {
 
   proposeLesson(request: LessonRequest): Promise<Lesson | null> {
     return this.call("proposeLesson", request);
+  }
+
+  /** Studio tells which screen each capture shows and keeps the latest one per screen, for the workshop's draft. */
+  async labelScreens(request: LabelScreensRequest): Promise<void> {
+    await this.call("labelScreens", request);
   }
 
   async learn(lesson: Lesson): Promise<void> {
