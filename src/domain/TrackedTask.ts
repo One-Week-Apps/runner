@@ -25,6 +25,8 @@ export interface TrackedTaskProps {
   requested?: string[];
   /** All internal fixes since the start: they do not count as attempts for the developer. */
   internalTotal?: number;
+  /** When the attempt the developer sees started: kept through internal fixes. */
+  attemptSince?: string;
   /** Reviewers who approved the last delivered report, and the knowledge version guiding them. */
   approvedBy?: Reviewer[];
   approvedWith?: string;
@@ -180,9 +182,12 @@ export class TrackedTask {
   needsQueueNotice(): boolean { return this.is("queued") && !this.props.queueNoticeSent && this.props.attempts === 0; }
 
   /** The progress comment is kept during internal fixes: a single thread until the report. */
-  start(jobId: string): TrackedTask {
-    return this.with({ status: "running", attempts: this.props.attempts + 1, currentJobId: jobId, progress: {} });
+  start(jobId: string, at: string): TrackedTask {
+    const since = this.internalRounds > 0 && this.props.attemptSince ? this.props.attemptSince : at;
+    return this.with({ status: "running", attempts: this.props.attempts + 1, currentJobId: jobId, progress: {}, attemptSince: since });
   }
+
+  get attemptSince(): string | undefined { return this.props.attemptSince; }
 
   continuesIn(session: string): TrackedTask {
     return this.with({ devSession: session });

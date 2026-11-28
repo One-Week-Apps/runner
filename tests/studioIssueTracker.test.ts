@@ -66,13 +66,15 @@ describe("StudioIssueTracker: the Runner picks up tasks from the Focus app", () 
         { document: { name: `${DOCS}/tasks/t1`, fields: encodeFields({
           number: 3, title: "Agrandir le bouton", body: "", repo: "One-Week-Apps/EFB", open: true,
           brief: "Le bouton Jouer passe à 44 pt.", criteria: ["Accueil : bouton Jouer de 44 pt"],
+          draft: { screen: "HomeView", zones: [{ x: 10, y: 80, w: 80, h: 8, label: "Bouton Jouer, 44 pt" }] },
         }) } },
       ],
     });
     const tracker = new StudioIssueTracker(fb.session, undefined, fb.fetchImpl, NOW);
 
     expect(await tracker.pendingTasks("One-Week-Apps/EFB")).toEqual([
-      { ...TASK, validated: { brief: "Le bouton Jouer passe à 44 pt.", criteria: ["Accueil : bouton Jouer de 44 pt"] } },
+      { ...TASK, validated: { brief: "Le bouton Jouer passe à 44 pt.", criteria: ["Accueil : bouton Jouer de 44 pt"],
+        draft: { screen: "HomeView", zones: [{ x: 10, y: 80, w: 80, h: 8, label: "Bouton Jouer, 44 pt" }] } } },
     ]);
   });
 

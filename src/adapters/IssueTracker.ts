@@ -33,6 +33,8 @@ export interface ProgressView {
   progress: ProgressMap;
   /** Why it is still running, e.g. an internal fix. */
   note?: string;
+  /** When this attempt started, internal fixes included: the time the developer really waited. */
+  since?: string;
 }
 
 /**

@@ -33,7 +33,9 @@ class FakeTracker implements IssueTracker {
     return id;
   }
   reports: ReportInput[] = [];
+  views: ProgressView[] = [];
   async showProgress(task: TrackerTask, view: ProgressView, id: string | null): Promise<string> {
+    this.views.push(view);
     const markdown = JobProgress.render(view.attempt, view.branch, view.progress, view.note);
     if (!id) return this.comment(task, markdown);
     this.edits.push({ key: task.key, id, body: markdown });
@@ -786,6 +788,36 @@ describe("IssueLoop: the Runner fixes its own remarks before delivering", () => 
     expect(report).toContain("1 correction interne avant de te livrer");
     expect(report).toContain("Version masquée par les tuiles");
     expect(report).toContain("[➕ Ajouter](https://new/One-Week-Apps/EFB?title=Titres%20de%20chapitres%20en%20taille%20fixe)");
+  });
+
+  it("the attempt's start survives internal fixes, so the app shows the real time spent; a developer KO starts a new one", async () => {
+    const brain = new FakeBrain();
+    brain.review_ = { verdict: "to_fix", remarks: [{ label: "Titre coupé", fix: "Titre sur plusieurs lignes" }] };
+    const { tracker, compute, store, config, fetchImage } = setupParts();
+    let clock = "2026-11-28T10:00:00.000Z";
+    const loop = new IssueLoop({ tracker, compute, store, config, fetchImage, brain, now: () => clock, warn: () => undefined });
+    tracker.open(7);
+    await loop.tick();
+    clock = "2026-11-28T10:04:00.000Z";
+
+    await loop.onJobResult(result(compute.jobs[0].jobId, [shot("Accueil", "2026-11-28T10:03:00Z")]));
+
+    expect(compute.jobs).toHaveLength(2);
+    expect(tracker.views.map((v) => v.since)).toEqual(tracker.views.map(() => "2026-11-28T10:00:00.000Z"));
+  });
+
+  it("the screenshots of each report go to Studio, which keeps each screen's latest for the workshop's draft", async () => {
+    const brain = new FakeBrain();
+    brain.review_ = { verdict: "ok", remarks: [] };
+    const { tracker, compute, store, config, fetchImage } = setupParts();
+    const labelled: unknown[] = [];
+    const loop = new IssueLoop({ tracker, compute, store, config, fetchImage, brain, labeler: { labelScreens: async (r) => { labelled.push(r); } }, now: () => "2026-11-28T10:00:00.000Z", warn: () => undefined });
+    tracker.open(7);
+    await loop.tick();
+
+    await loop.onJobResult(result(compute.jobs[0].jobId, [{ ...shot("Accueil", "2026-11-28T10:03:00Z"), voiceOver: ["Accueil", "Jouer, bouton"] }]));
+
+    expect(labelled).toEqual([{ repo: "One-Week-Apps/EFB", captures: [{ imageUrl: expect.stringContaining("https://hosted/"), scenario: "testJouer", step: "Accueil", voiceOver: ["Accueil", "Jouer, bouton"] }] }]);
   });
 
   it("stops when the same remarks come back, and only lists as fixed what really was", async () => {

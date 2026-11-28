@@ -3,6 +3,7 @@ import { BrainRefusal, KISS_PLAN, type Brain, type Brief, type BrainCapture, typ
 import type { Reviewer, ReviewerMiss, ReviewerMisses } from "../adapters/ReviewerMisses.js";
 import type { ComputeAgentClient } from "../adapters/ComputeAgentClient.js";
 import type { IssueTracker, MergeNote } from "../adapters/IssueTracker.js";
+import type { ScreenLabeler } from "../adapters/ScreenCaptures.js";
 import type { TrackedTaskRepository } from "../adapters/TrackedTaskRepository.js";
 import { RUNNER_MARKER, Reply } from "../domain/Reply.js";
 import type { ReportCapture } from "../domain/TaskReport.js";
@@ -83,6 +84,8 @@ export interface IssueLoopDeps {
   brain?: Brain;
   /** Log of KOs on reports the reviewers had approved. */
   misses?: ReviewerMisses;
+  /** Studio keeps each screen's latest screenshot from the reports, for the workshop's draft. */
+  labeler?: ScreenLabeler;
   /** True while the app's screens are being captured: no task starts until the captures gave way. */
   holdStart?: () => boolean;
   now?: () => string;
@@ -162,7 +165,7 @@ export class IssueLoop {
     const note = task.internalRounds > 0
       ? `🔁 Correction interne ${task.internalRounds}/${MAX_INTERNAL_ROUNDS} : le Runner corrige ses propres remarques avant de te livrer.`
       : undefined;
-    await this.deps.tracker.showProgress(task.tracker, { attempt: task.shownAttempt, branch: task.branch, progress: task.progress, note }, task.progressCommentId);
+    await this.deps.tracker.showProgress(task.tracker, { attempt: task.shownAttempt, branch: task.branch, progress: task.progress, note, ...(task.attemptSince ? { since: task.attemptSince } : {}) }, task.progressCommentId);
   }
 
   async onJobResult(result: IssueJobResult): Promise<void> {
@@ -283,6 +286,7 @@ export class IssueLoop {
     });
     this.costs.delete(current.key);
     this.notices.delete(current.key);
+    this.labelScreens(repo, captures);
     this.denied.delete(current.key);
     this.before.delete(current.key);
     // A miss means nobody had flagged anything: if a reviewer asked for a fix, the KO proves them right.
@@ -590,6 +594,13 @@ export class IssueLoop {
   }
 
   /** The scheduler's pick (see `Scheduler`); small tasks on the same screen ride along one attempt. */
+  /** Never waited for, never in the report's way: a draft without the latest screenshot is still a draft. */
+  private labelScreens(repo: string, captures: ReportCapture[]): void {
+    const published = captures.filter((c) => c.imageUrl).map((c) => ({ imageUrl: c.imageUrl, scenario: c.scenario, step: c.step, voiceOver: c.voiceOver ?? [] }));
+    if (!this.deps.labeler || published.length === 0) return;
+    void this.deps.labeler.labelScreens({ repo, captures: published }).catch((error: unknown) => this.warn(`Screens of ${repo} not labelled`, error));
+  }
+
   /** For background work (the app's screens): it only runs when no task runs or waits to start. */
   async activity(): Promise<"idle" | "running" | "waiting"> {
     const tasks = (await this.deps.store.all()).filter((t) => this.deps.tracker.tracks(t.key));
@@ -615,10 +626,10 @@ export class IssueLoop {
     const jobId = randomUUID();
     const retrying = next.lastFeedback !== null;
     // Open the progress thread right away so the developer sees the task start.
-    let started = next.start(jobId).waitingFor(null);
+    let started = next.start(jobId, this.now()).waitingFor(null);
     await this.deps.store.save(started);
     if (!started.progressCommentId) {
-      const commentId = await this.deps.tracker.showProgress(started.tracker, { attempt: started.shownAttempt, branch: started.branch, progress: {} }, null);
+      const commentId = await this.deps.tracker.showProgress(started.tracker, { attempt: started.shownAttempt, branch: started.branch, progress: {}, ...(started.attemptSince ? { since: started.attemptSince } : {}) }, null);
       started = started.tracksProgressIn(commentId);
     }
     // The Mac prepares the repository and simulator while the brain writes the instructions, then fetches

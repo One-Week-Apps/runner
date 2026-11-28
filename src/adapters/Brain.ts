@@ -28,6 +28,8 @@ export interface BriefRequest {
 export interface ValidatedBrief {
   brief: string;
   criteria: string[];
+  /** The draft validated in the workshop: the target screen and its zones (in % of its screenshot). */
+  draft?: { screen: string; zones: { x: number; y: number; w: number; h: number; label: string }[] };
 }
 
 /**

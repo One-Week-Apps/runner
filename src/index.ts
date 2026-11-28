@@ -94,6 +94,7 @@ async function main(): Promise<void> {
         fetchImage,
         holdStart: () => captures?.busy() ?? false,
         brain: brain ?? undefined,
+        labeler: brain ?? undefined,
         misses: new JsonlReviewerMisses(MISSES_PATH),
       })
     : undefined;

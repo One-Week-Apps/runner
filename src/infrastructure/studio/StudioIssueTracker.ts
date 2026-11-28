@@ -1,3 +1,4 @@
+import type { ValidatedBrief } from "../../adapters/Brain.js";
 import type { AppImages } from "../../adapters/ScreenCaptures.js";
 import type { IssueTracker, MergeNote, MergeOutcome, ProgressView, TrackerReply, TrackerTask } from "../../adapters/IssueTracker.js";
 import type { ReportInput } from "../../domain/TaskReport.js";
@@ -116,9 +117,11 @@ export class StudioIssueTracker implements IssueTracker, MacLinks, AppImages {
     });
     return rows.filter((row) => row.document).map(({ document }) => {
       const id = document!.name.split("/").pop()!;
-      const data = decodeFields(document!.fields ?? {}) as { number: number; title: string; body?: string; followUpOf?: string; rank?: number; brief?: unknown; criteria?: unknown };
+      const data = decodeFields(document!.fields ?? {}) as { number: number; title: string; body?: string; followUpOf?: string; rank?: number; brief?: unknown; criteria?: unknown; draft?: unknown };
+      // The draft is checked by Studio's rules when the task is created, and again by the brain.
+      const draft = data.draft && typeof data.draft === "object" ? { draft: data.draft as NonNullable<ValidatedBrief["draft"]> } : {};
       const validated = typeof data.brief === "string" && data.brief.trim()
-        ? { brief: data.brief.trim(), criteria: Array.isArray(data.criteria) ? data.criteria.filter((c): c is string => typeof c === "string" && !!c.trim()).slice(0, MAX_CRITERIA) : [] }
+        ? { brief: data.brief.trim(), criteria: Array.isArray(data.criteria) ? data.criteria.filter((c): c is string => typeof c === "string" && !!c.trim()).slice(0, MAX_CRITERIA) : [], ...draft }
         : null;
       return {
         key: `${STUDIO_KEY_PREFIX}${id}`, repo, number: data.number, title: data.title, body: data.body ?? "",
@@ -138,7 +141,7 @@ export class StudioIssueTracker implements IssueTracker, MacLinks, AppImages {
   async showProgress(task: TrackerTask, view: ProgressView, _id: string | null): Promise<string> {
     await this.patch(`tasks/${this.taskId(task)}`, {
       state: "running",
-      progress: { attempt: view.attempt, branch: view.branch, stages: view.progress, note: view.note },
+      progress: { attempt: view.attempt, branch: view.branch, stages: view.progress, note: view.note, ...(view.since ? { since: view.since } : {}) },
       updatedAt: this.stamp(),
     });
     return "progress";
