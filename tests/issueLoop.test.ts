@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { ComputeAgentClient, TriggerJobPayload } from "../src/adapters/ComputeAgentClient.js";
-import type { IssueTracker, MergeOutcome, ProgressView, TrackerReply, TrackerTask } from "../src/adapters/IssueTracker.js";
+import type { IssueTracker, MergeNote, MergeOutcome, ProgressView, TrackerReply, TrackerTask } from "../src/adapters/IssueTracker.js";
 import { JobProgress } from "../src/domain/JobProgress.js";
 import { TaskReport, type ReportInput } from "../src/domain/TaskReport.js";
 import { JsonFileTrackedTaskRepository } from "../src/infrastructure/JsonFileTrackedTaskRepository.js";
@@ -81,6 +81,10 @@ class FakeTracker implements IssueTracker {
   }
   async addLabel(task: TrackerTask, label: string): Promise<void> {
     this.labels.push({ key: task.key, label });
+  }
+  mergeNotes: { key: string; merge: MergeNote }[] = [];
+  async showMerge(task: TrackerTask, merge: MergeNote): Promise<void> {
+    this.mergeNotes.push({ key: task.key, merge });
   }
   codeUrl(task: TrackerTask, branch: string, base: string): string {
     return `https://code/${task.repo}/${base}...${branch}`;
@@ -360,6 +364,7 @@ describe("IssueLoop: an issue becomes a Runner task", () => {
     expect(tracker.labels).toEqual([{ key: "One-Week-Apps/EFB#7", label: "aitasker:validé" }]);
     expect(tracker.commentsFor(7).at(-1)).toContain("fusionné dans chore/xcode27");
     expect(tracker.commentsFor(7).at(-1)).toContain("https://pr/7");
+    expect(tracker.mergeNotes).toEqual([{ key: "One-Week-Apps/EFB#7", merge: { status: "merged", base: "chore/xcode27", url: "https://pr/7" } }]);
     expect(compute.jobs).toHaveLength(1);
   });
 
@@ -390,12 +395,16 @@ describe("IssueLoop: an issue becomes a Runner task", () => {
     expect(tracker.commentsFor(7).at(-1)).toContain("Fusion impossible");
     expect(tracker.commentsFor(7).at(-1)).toContain("no pull request");
     expect(tracker.labels).toEqual([]);
+    expect(tracker.mergeNotes.map((n) => n.merge)).toEqual([
+      { status: "failed", base: "chore/xcode27", reason: "GitHub API 422: no pull request for aitasker/issue-7" },
+    ]);
     expect(compute.jobs).toHaveLength(2);
 
     tracker.reply(7, "OK");
     await loop.tick();
     expect(tracker.merges).toHaveLength(1);
     expect(tracker.labels).toEqual([{ key: "One-Week-Apps/EFB#7", label: "aitasker:validé" }]);
+    expect(tracker.mergeNotes.at(-1)?.merge).toEqual({ status: "merged", base: "chore/xcode27", url: "https://pr/7" });
   });
 
   it("OK: the merge commit is the one Studio wrote, like the project's own commits", async () => {
@@ -429,6 +438,7 @@ describe("IssueLoop: an issue becomes a Runner task", () => {
     expect(tracker.merges).toEqual([]);
     expect(tracker.labels).toEqual([{ key: "One-Week-Apps/EFB#7", label: "aitasker:validé" }]);
     expect(tracker.commentsFor(7).at(-1)).toContain("Le travail est en revue : https://pr/7");
+    expect(tracker.mergeNotes.map((n) => n.merge)).toEqual([{ status: "review", base: "chore/xcode27", url: "https://pr/7" }]);
   });
 
   it("OK after the base changed the same files: updates the task on top of it, then asks again", async () => {
@@ -472,6 +482,7 @@ describe("IssueLoop: an issue becomes a Runner task", () => {
     expect(tracker.labels).toEqual([{ key: "One-Week-Apps/EFB#7", label: "aitasker:validé" }]);
     expect(tracker.commentsFor(7).at(-1)).toContain("Fusion automatique impossible (branche protégée)");
     expect(tracker.commentsFor(7).at(-1)).toContain("https://pr/7");
+    expect(tracker.mergeNotes.map((n) => n.merge)).toEqual([{ status: "review", base: "chore/xcode27", url: "https://pr/7", reason: "branche protégée" }]);
     expect(compute.jobs).toHaveLength(1);
   });
 

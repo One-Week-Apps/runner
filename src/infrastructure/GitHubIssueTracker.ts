@@ -173,6 +173,9 @@ export class GitHubIssueTracker implements IssueTracker {
   }
 
   /** On GitHub the waiting reason is a comment in the issue; nothing to say once the task starts. */
+  /** The validation comment already says where the work landed. */
+  async showMerge(): Promise<void> {}
+
   async showWaiting(task: TrackerTask, reason: string | null): Promise<void> {
     if (reason) await this.comment(task, `${RUNNER_MARKER}\n⏳ ${reason}`);
   }

@@ -45,6 +45,17 @@ export type MergeOutcome =
   | { status: "behind"; url: string; files: string[] }
   | { status: "refused"; url: string; reason: string };
 
+/**
+ * How the work landed after an OK, for an app that shows it: `merged` into `base`, waiting in `review`
+ * (pull request mode, or a merge this Mac may not do), or `failed` (nothing merged, a new OK retries).
+ */
+export interface MergeNote {
+  status: "merged" | "review" | "failed";
+  base: string;
+  url?: string;
+  reason?: string;
+}
+
 /** The task tracker port: the only piece to implement for another tracker such as GitLab. */
 export interface IssueTracker {
   /** Does this task come from this tracker? A task from another source is never touched. */
@@ -66,6 +77,8 @@ export interface IssueTracker {
   isMerged(task: TrackerTask, branch: string, baseBranch: string): Promise<boolean>;
   /** Why a queued task is not running yet ("waits for A: also touches Theme.swift"); null once it starts. */
   showWaiting(task: TrackerTask, reason: string | null): Promise<void>;
+  /** After an OK: how the merge went. A tracker whose comments already say it may ignore it. */
+  showMerge(task: TrackerTask, merge: MergeNote): Promise<void>;
   addLabel(task: TrackerTask, label: string): Promise<void>;
   /** Where to read an attempt's code: the diff between the base branch and the task branch. */
   codeUrl(task: TrackerTask, branch: string, baseBranch: string): string;

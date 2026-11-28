@@ -222,6 +222,16 @@ describe("StudioIssueTracker: the Runner picks up tasks from the Focus app", () 
     expect(tracker.codeUrl(TASK, "aitasker/tache-3", "main")).toBe("https://github.com/compare/main...aitasker/tache-3");
   });
 
+  it("writes how the merge went on the task, for Focus's « Terminées aujourd'hui »", async () => {
+    const fb = fakeFirebase();
+    const tracker = new StudioIssueTracker(fb.session, undefined, fb.fetchImpl, NOW);
+
+    await tracker.showMerge(TASK, { status: "merged", base: "main", url: "https://github.com/pr/1" });
+
+    expect(fb.firestoreCalls()[0].url).toContain("updateMask.fieldPaths=merge");
+    expect(decodeFields(fb.firestoreCalls()[0].body.fields)).toMatchObject({ merge: { status: "merged", base: "main", url: "https://github.com/pr/1" } });
+  });
+
   it("leaves the work on its pushed branch without a code host", async () => {
     const fb = fakeFirebase();
     const tracker = new StudioIssueTracker(fb.session, undefined, fb.fetchImpl, NOW);

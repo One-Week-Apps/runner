@@ -1,4 +1,4 @@
-import type { IssueTracker, MergeOutcome, ProgressView, TrackerReply, TrackerTask } from "../../adapters/IssueTracker.js";
+import type { IssueTracker, MergeNote, MergeOutcome, ProgressView, TrackerReply, TrackerTask } from "../../adapters/IssueTracker.js";
 import type { ReportInput } from "../../domain/TaskReport.js";
 import { RUNNER_MARKER } from "../../domain/Reply.js";
 import { MAX_CRITERIA } from "../../adapters/Brain.js";
@@ -206,6 +206,10 @@ export class StudioIssueTracker implements IssueTracker, MacLinks {
   }
 
   /** Focus shows it on the task, live; null once it starts. */
+  async showMerge(task: TrackerTask, merge: MergeNote): Promise<void> {
+    await this.patch(`tasks/${this.taskId(task)}`, { merge: { ...merge }, updatedAt: this.stamp() });
+  }
+
   async showWaiting(task: TrackerTask, reason: string | null): Promise<void> {
     await this.patch(`tasks/${this.taskId(task)}`, { waiting: reason, updatedAt: this.stamp() });
   }

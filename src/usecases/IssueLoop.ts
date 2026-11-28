@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BrainRefusal, KISS_PLAN, type Brain, type Brief, type BrainCapture, type CodeReview, type Lesson, type UxReview } from "../adapters/Brain.js";
 import type { Reviewer, ReviewerMiss, ReviewerMisses } from "../adapters/ReviewerMisses.js";
 import type { ComputeAgentClient } from "../adapters/ComputeAgentClient.js";
-import type { IssueTracker } from "../adapters/IssueTracker.js";
+import type { IssueTracker, MergeNote } from "../adapters/IssueTracker.js";
 import type { TrackedTaskRepository } from "../adapters/TrackedTaskRepository.js";
 import { RUNNER_MARKER, Reply } from "../domain/Reply.js";
 import type { ReportCapture } from "../domain/TaskReport.js";
@@ -455,10 +455,20 @@ export class IssueLoop {
     } catch (error) {
       this.warn(`Merge of ${task.key} failed`, error);
       const reason = error instanceof Error ? error.message : String(error);
+      await this.noteMerge(task, { status: "failed", base: this.deps.config.repos[task.tracker.repo].baseBranch, reason });
       await this.deps.tracker.comment(task.tracker, note(
         `⚠️ Fusion impossible : ${reason}. Rien n'a été fusionné ; les autres tâches continuent. Réponds OK pour réessayer une fois la cause réglée.`,
       ));
       return task;
+    }
+  }
+
+  /** Where the work landed, for an app that shows it: never worth holding the validation. */
+  private async noteMerge(task: TrackedTask, merge: MergeNote): Promise<void> {
+    try {
+      await this.deps.tracker.showMerge(task.tracker, merge);
+    } catch (error) {
+      this.warn(`Noting the merge of ${task.key} failed`, error);
     }
   }
 
@@ -467,6 +477,7 @@ export class IssueLoop {
     const { baseBranch, merge = "trunk" } = this.deps.config.repos[task.tracker.repo];
     if (merge === "pr") {
       const url = await this.deps.tracker.openMergeRequest(task.tracker, task.branch, baseBranch);
+      await this.noteMerge(task, { status: "review", base: baseBranch, url });
       return this.approve(task, `✅ Validé. Le travail est en revue : ${url}`, true);
     }
     const outcome = await this.deps.tracker.merge(task.tracker, task.branch, baseBranch, task.commitSubject);
@@ -480,9 +491,12 @@ export class IssueLoop {
         [`Remis à jour sur ${baseBranch}`],
       );
     }
-    return outcome.status === "merged"
-      ? this.approve(task, `✅ Validé et fusionné dans ${baseBranch} : ${outcome.url}`)
-      : this.approve(task, `✅ Validé. Fusion automatique impossible (${outcome.reason}) : la PR t'attend : ${outcome.url}`, true);
+    if (outcome.status === "merged") {
+      await this.noteMerge(task, { status: "merged", base: baseBranch, url: outcome.url });
+      return this.approve(task, `✅ Validé et fusionné dans ${baseBranch} : ${outcome.url}`);
+    }
+    await this.noteMerge(task, { status: "review", base: baseBranch, url: outcome.url, reason: outcome.reason });
+    return this.approve(task, `✅ Validé. Fusion automatique impossible (${outcome.reason}) : la PR t'attend : ${outcome.url}`, true);
   }
 
   /** `awaitingMerge`: the pull request waits for the developer, and the task holds its screens and files until then. */
