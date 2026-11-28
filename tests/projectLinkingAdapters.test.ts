@@ -9,7 +9,8 @@ import { OsascriptFolderPicker } from "../src/infrastructure/local/OsascriptFold
 import { SwiftScreenReader } from "../src/infrastructure/local/SwiftScreenReader.js";
 import { GitHubRepoAccess } from "../src/infrastructure/GitHubRepoAccess.js";
 
-const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, stdio: "pipe" });
+// A CI machine has no git identity: the test repositories bring their own.
+const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Runner Tests", "-c", "user.email=tests@example.com", ...args], { cwd, stdio: "pipe" });
 
 function repo(remote?: string, head = "main") {
   const dir = mkdtempSync(join(tmpdir(), "link-"));

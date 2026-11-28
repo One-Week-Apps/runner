@@ -8,8 +8,8 @@ from fastapi.staticfiles import StaticFiles
 from app.job_runner import run_job
 from app.models import CapturesRequest, JobRequest
 from app.pipeline.command_runner import LowPriorityCommandRunner, SubprocessCommandRunner
-from app.screen_captures import run_captures
 from app.pipeline.preflight import pick_simulators
+from app.screen_captures import run_captures
 from app.settings import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
