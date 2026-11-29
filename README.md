@@ -32,7 +32,7 @@ On your phone, in the One Week Apps Focus app: you jot down a thought, Studio sp
 you follow the Runner's progress, then read the report (screenshots, VoiceOver reading order, done criteria) and
 answer OK.
 
-<p align="center"><img src="docs/focus-demo.gif" width="720" alt="The Focus app on a phone (French captions, Runner progress sped up): a thought about the EscapeFromBlindness app is split by Studio into two tasks for the Runner, the Runner's progress updates live, the report shows the Levels screen with its VoiceOver reading order and checked criteria, and an OK merges the branch."></p>
+<p align="center"><img src="docs/focus-demo.gif" width="720" alt="The Focus app on a phone (French captions, Runner progress sped up): a task about the EscapeFromBlindness app is added to the Inbox and handed to the Runner, Studio splits it into two tasks, the Runner's progress updates live, the report shows the Levels screen with its VoiceOver reading order and checked criteria, an OK merges the branch, and the task appears in the done list."></p>
 
 ## What stays on your Mac, what leaves it
 
